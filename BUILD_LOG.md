@@ -63,3 +63,8 @@ and retreats at dawn. Survive 3 nights to win; health at 0 loses.
 - game/src/main.js — loop, screens, HUD, shot presets (?shot=day|night|build|dawn), selftest (?selftest=1)
 - main.ts — hand-in: copies game/ + screenshots/ to /output, writes dossier.json
 - vendor/makefun-game.ts — copied unchanged from the kit starter (sha256 dc67187521b24025ff952f8c231485a6eb92d6d71d29edd2a08154ffb4376129)
+
+## 2026-11-30 23:0x — Wall rotation (Huiming's request)
+- Walls can now be placed flat (180°, 68x18) or upright (90°, 18x68). Press R or the ROTATE · R button to flip the angle; the WALL button shows ↔ (flat) or ↕ (upright), and a dashed gold ghost preview follows the mouse in wall build mode so the angle is visible before placing.
+- `buildWall(..., vert)` takes the orientation; collision already used the wall rect, so upright walls block the player and the wolf correctly. `drawWalls` draws upright walls with a left highlight and stacked planks.
+- Selftest grew to 17 checks (vertical wall builds, is 18x68, blocks movement). The vertical-wall checks run AFTER the wolf chase checks, because a wall is supposed to block the wolf and building one first spoiled the chase. Selftest: PASS (17/17). Real-keyboard toggle verified (R flips flat↔upright, button label follows). Dossier rebuilt: 3 runs exit 0, byte-identical.

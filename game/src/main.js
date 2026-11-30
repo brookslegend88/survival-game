@@ -24,6 +24,7 @@
     input: makeInput(canvas),
     state: 'title',
     buildMode: null, // null | 'campfire' | 'wall'
+    wallVert: false, // false: wall flat 180° (68x18); true: wall upright 90° (18x68)
     toast: '',
     toastUntil: 0,
     nightsSurvived: 0,
@@ -95,7 +96,7 @@
     if (!mode) return;
     const res = mode === 'campfire'
       ? buildCampfire(game.player, game.world, x, y, game.sound)
-      : buildWall(game.player, game.world, x, y, game.sound);
+      : buildWall(game.player, game.world, x, y, game.sound, game.wallVert);
     if (res.ok) {
       showToast(mode === 'campfire' ? 'Campfire built — it burns one wood a minute.' : 'Wall raised.', 3);
       game.buildMode = null;
@@ -110,7 +111,14 @@
     cf.classList.toggle('active', game.buildMode === 'campfire');
     wl.classList.toggle('active', game.buildMode === 'wall');
     cf.textContent = 'CAMPFIRE · 3 wood 2 stone';
-    wl.textContent = 'WALL · 4 wood';
+    wl.textContent = game.wallVert ? 'WALL · 4 wood ↕' : 'WALL · 4 wood ↔';
+  }
+
+  function rotateWall() {
+    game.wallVert = !game.wallVert;
+    refreshBuildButtons();
+    showToast(game.wallVert ? 'Wall: upright (90°).' : 'Wall: flat (180°).', 2);
+    soundClick(game.sound);
   }
 
   $('build-fire').addEventListener('click', () => {
@@ -123,6 +131,7 @@
     refreshBuildButtons();
     soundClick(game.sound);
   });
+  $('rotate-wall').addEventListener('click', rotateWall);
   $('eat-btn').addEventListener('click', () => {
     if (playerEat(game.player, game.sound)) showToast('Ate a berry. Hunger up.', 2);
     else showToast('No berries — pick some from a bush.', 2);
@@ -189,6 +198,7 @@
         game.buildMode = game.buildMode === 'campfire' ? null : 'campfire';
         refreshBuildButtons();
       }
+      if (keyPressed(game.input, 'r')) rotateWall();
       if (game.input.mouse.clicked) {
         game.input.mouse.clicked = false;
         if (game.buildMode) tryBuildAt(game.input.mouse.clickX, game.input.mouse.clickY);
@@ -294,6 +304,23 @@
       check('wolf bite hurts', p.hp < hp0);
       const swung = wolfSwing(game.wolf, p, game.sound);
       check('swing drives the wolf back', swung && game.wolf.fear > 0);
+      // Vertical wall, checked AFTER the wolf tests: a wall is supposed to
+      // block the wolf, so building one first would spoil the chase checks.
+      // Find a clear spot, build it upright, and check it is 18x68 and
+      // really blocks movement at its centre.
+      let vx = 0, vy = 0;
+      outer: for (let gx = 500; gx <= 900; gx += 50) {
+        for (let gy = 200; gy <= 500; gy += 50) {
+          if (!worldBlockedAt(game.world, gx, gy, 40)) { vx = gx; vy = gy; break outer; }
+        }
+      }
+      check('clear spot found for vertical wall', vx !== 0);
+      p.inv.wood = 4;
+      const vwall = buildWall(p, game.world, vx, vy, game.sound, true);
+      check('vertical wall builds', vwall.ok && game.world.walls.length === 2);
+      const vw = game.world.walls[1];
+      check('vertical wall is 18x68', vw && vw.w === 18 && vw.h === 68);
+      check('vertical wall blocks', worldBlockedAt(game.world, vx, vy, 10));
       check('hunger drains', (() => { const h = p.hunger; playerUpdate(p, game.input, game.world, 5, game.sound); return p.hunger < h; })());
       check('berries regrow at dawn', (() => { regrowAtDawn(game.world); return game.world.nodes.some((n) => n.kind === 'bush' && n.yields > 0); })());
     } catch (err) {

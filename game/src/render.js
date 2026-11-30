@@ -35,6 +35,7 @@ function render(ctx, game, dt) {
   drawTerrain(ctx, world, t);
   drawNodes(ctx, world, t);
   drawWalls(ctx, world);
+  drawWallPreview(ctx, game);
   drawFires(ctx, world, t, dt);
   drawWolf(ctx, wolf, light, t);
   drawPlayer(ctx, player, t);
@@ -201,20 +202,54 @@ function drawRock(ctx, n) {
 
 function drawWalls(ctx, world) {
   for (const w of world.walls) {
+    const vert = w.h > w.w;
     ctx.fillStyle = '#7a5a34';
     ctx.fillRect(w.x, w.y, w.w, w.h);
     ctx.fillStyle = '#8f6d40';
-    ctx.fillRect(w.x + 3, w.y + 3, w.w - 6, 5);
+    if (vert) {
+      // Upright wall: highlight down the left edge, planks stacked.
+      ctx.fillRect(w.x + 3, w.y + 3, 5, w.h - 6);
+    } else {
+      ctx.fillRect(w.x + 3, w.y + 3, w.w - 6, 5);
+    }
     ctx.strokeStyle = '#5d4423';
     ctx.lineWidth = 2;
     ctx.strokeRect(w.x, w.y, w.w, w.h);
-    for (let i = 1; i < 4; i++) {
-      ctx.beginPath();
-      ctx.moveTo(w.x + (w.w / 4) * i, w.y + 2);
-      ctx.lineTo(w.x + (w.w / 4) * i, w.y + w.h - 2);
-      ctx.stroke();
+    if (vert) {
+      for (let i = 1; i < 4; i++) {
+        ctx.beginPath();
+        ctx.moveTo(w.x + 2, w.y + (w.h / 4) * i);
+        ctx.lineTo(w.x + w.w - 2, w.y + (w.h / 4) * i);
+        ctx.stroke();
+      }
+    } else {
+      for (let i = 1; i < 4; i++) {
+        ctx.beginPath();
+        ctx.moveTo(w.x + (w.w / 4) * i, w.y + 2);
+        ctx.lineTo(w.x + (w.w / 4) * i, w.y + w.h - 2);
+        ctx.stroke();
+      }
     }
   }
+}
+
+// Ghost preview of the wall at the mouse, in the current orientation, so
+// the player sees the angle before clicking to place it.
+function drawWallPreview(ctx, game) {
+  if (game.state !== 'playing' || game.buildMode !== 'wall') return;
+  const mx = game.input.mouse.x, my = game.input.mouse.y;
+  const vert = game.wallVert;
+  const w = vert ? { x: mx - 9, y: my - 34, w: 18, h: 68 } : { x: mx - 34, y: my - 9, w: 68, h: 18 };
+  ctx.save();
+  ctx.globalAlpha = 0.45;
+  ctx.fillStyle = '#c9a06a';
+  ctx.fillRect(w.x, w.y, w.w, w.h);
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = '#ffd76a';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 4]);
+  ctx.strokeRect(w.x, w.y, w.w, w.h);
+  ctx.restore();
 }
 
 function drawFires(ctx, world, t, dt) {

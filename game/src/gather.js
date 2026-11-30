@@ -52,11 +52,14 @@ function buildCampfire(player, world, x, y, sound) {
   return { ok: true };
 }
 
-function buildWall(player, world, x, y, sound) {
+function buildWall(player, world, x, y, sound, vert) {
   const cfg = EMBERWOOD_CONFIG;
   const cost = cfg.costs.wall;
   if (!canAfford(player, cost)) return { ok: false, why: 'need 4 wood' };
-  const w = { x: x - 34, y: y - 9, w: 68, h: 18 };
+  // vert=true: 90° upright (18 wide, 68 tall); vert=false: 180° flat (68 wide, 18 tall).
+  const w = vert
+    ? { x: x - 9, y: y - 34, w: 18, h: 68 }
+    : { x: x - 34, y: y - 9, w: 68, h: 18 };
   const W = cfg.worldWidth, H = cfg.worldHeight;
   if (w.x < 10 || w.y < 10 || w.x + w.w > W - 10 || w.y + w.h > H - 10) {
     return { ok: false, why: 'too close to the edge' };
