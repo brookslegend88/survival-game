@@ -19,6 +19,31 @@ function clockDay(clock) {
   return Math.floor(clock.t / EMBERWOOD_CONFIG.dayLengthSec) + 1;
 }
 
+// The night of the current cycle: night 1 is the first night, night 2 the
+// second, and so on. The day number and the night number are the same.
+function clockNightNumber(clock) {
+  return clockDay(clock);
+}
+
+// The weather is the night's signature. Night 1 is clear, night 2 brings
+// heavy rain, night 3 a snowstorm; the day before the snow is overcast.
+function clockWeather(clock) {
+  const day = clockDay(clock);
+  const phase = clockPhase(clock);
+  if (day <= 1) return 'clear';
+  if (day === 2) return (phase === 'night' || phase === 'dusk') ? 'rain' : 'clear';
+  if (phase === 'night' || phase === 'dusk' || phase === 'dawn') return 'snow';
+  return 'overcast';
+}
+
+function clockWeatherLabel(clock) {
+  const w = clockWeather(clock);
+  if (w === 'rain') return 'RAIN';
+  if (w === 'snow') return 'SNOW';
+  if (w === 'overcast') return 'OVERCAST';
+  return 'CLEAR';
+}
+
 // 1 is full daylight, 0 is the darkest hour. Eased at both ends of dusk and
 // dawn so the light fades instead of snapping.
 function clockLight(clock) {

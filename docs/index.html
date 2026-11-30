@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Emberwood — a tiny survival game</title>
+<title>EMBERWOOD: The Long Night</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; }
@@ -26,21 +26,24 @@
   /* ---------- top bar ---------- */
   #topbar {
     position: absolute; left: 0; right: 0; top: 0; z-index: 10;
-    display: flex; align-items: center; gap: 14px;
+    display: flex; align-items: center; gap: 12px;
     padding: 10px 14px;
     background: linear-gradient(to bottom, rgba(8, 12, 8, 0.72), rgba(8, 12, 8, 0));
-    font-size: 13px; letter-spacing: .06em;
+    font-size: 12px; letter-spacing: .05em;
   }
-  .meter { display: flex; align-items: center; gap: 8px; }
+  .meter { display: flex; align-items: center; gap: 6px; }
   .meter .bar {
-    width: 150px; height: 12px; border-radius: 6px;
+    width: 110px; height: 12px; border-radius: 6px;
     background: rgba(0, 0, 0, 0.45); overflow: hidden;
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
   }
   .meter .fill { height: 100%; border-radius: 6px; transition: width .3s ease; }
+  .meter .fill.cold { background: #6ab8e8 !important; }
   #hp-fill { background: #d64545; }
   #hunger-fill { background: #e8a13c; }
-  .meter span { min-width: 86px; font-weight: 600; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
+  #warmth-fill { background: #e86a2e; }
+  .meter span { min-width: 78px; font-weight: 600; text-shadow: 0 1px 3px rgba(0,0,0,.7); display: flex; align-items: center; gap: 4px; }
+  .meter svg { flex: none; }
   #day-clock { display: flex; align-items: center; gap: 8px; margin-left: auto; font-weight: 600; }
   #dial {
     position: relative; width: 26px; height: 26px; border-radius: 50%;
@@ -53,24 +56,31 @@
     transform: translate(-50%, -50%);
     box-shadow: 0 0 8px rgba(255, 215, 106, 0.9);
   }
+  #weather-text { font-weight: 600; color: #bcd8f0; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
   #fire-text { font-weight: 600; color: #ffd9a0; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
 
-  /* ---------- objective + toast ---------- */
+  /* ---------- objective + prompt + toast ---------- */
   #objective-text {
     position: absolute; left: 0; right: 0; top: 48px; z-index: 10;
     text-align: center; font-size: 14px; letter-spacing: .04em;
     color: #f2ecd8; text-shadow: 0 1px 4px rgba(0,0,0,.8);
     pointer-events: none;
   }
+  #prompt-text {
+    position: absolute; left: 0; right: 0; top: 74px; z-index: 10;
+    text-align: center; font-size: 12px; letter-spacing: .06em;
+    color: #b8e6a0; text-shadow: 0 1px 3px rgba(0,0,0,.8);
+    pointer-events: none; transition: opacity .3s ease;
+  }
   #toast {
-    position: absolute; left: 50%; top: 84px; z-index: 11;
+    position: absolute; left: 50%; top: 104px; z-index: 11;
     transform: translateX(-50%);
     background: rgba(10, 14, 10, 0.82); border: 1px solid rgba(255, 255, 255, 0.18);
     border-radius: 999px; padding: 8px 20px; font-size: 13px; letter-spacing: .04em;
     transition: opacity .4s ease; pointer-events: none; white-space: nowrap;
   }
 
-  /* ---------- bottom bar: inventory left, all controls tucked into a
+  /* ---------- bottom bar: inventory left, hotbar + controls tucked into a
      compact cluster at the bottom-right, so they never cover the clearing. ---------- */
   #bottombar {
     position: absolute; left: 0; right: 0; bottom: 0; z-index: 10;
@@ -85,8 +95,11 @@
     display: flex; flex-direction: column; align-items: flex-end; gap: 5px;
     margin-left: auto;
   }
+  #hotbar { display: flex; gap: 6px; }
+  #hotbar button { min-width: 74px; }
+  #hotbar button.locked { opacity: 0.4; }
   #control-buttons { display: flex; gap: 6px; }
-  #bottombar button { padding: 6px 11px; font-size: 11px; }
+  #bottombar button { padding: 6px 10px; font-size: 11px; }
   #hint { font-size: 11px; color: rgba(238, 242, 228, 0.65); text-shadow: 0 1px 3px rgba(0,0,0,.7); text-align: right; }
 
   button {
@@ -107,9 +120,9 @@
   }
   .overlay.show, #begin:not(.hidden) { opacity: 1; pointer-events: auto; }
   #begin.hidden { opacity: 0; pointer-events: none; }
-  .overlay h1 { font-size: 52px; letter-spacing: .3em; text-indent: .3em; color: #f4ead0; font-weight: 400; }
+  .overlay h1 { font-size: 44px; letter-spacing: .22em; text-indent: .22em; color: #f4ead0; font-weight: 400; }
   .overlay h2 { font-size: 40px; letter-spacing: .24em; text-indent: .24em; font-weight: 400; color: #f4ead0; }
-  .overlay p { margin-top: 16px; font-size: 15px; line-height: 2; color: #c9cfc0; max-width: 560px; }
+  .overlay p { margin-top: 16px; font-size: 15px; line-height: 2; color: #c9cfc0; max-width: 620px; }
   .overlay .stats { margin-top: 10px; font-size: 13px; letter-spacing: .1em; color: #9fb08e; }
   .big-btn {
     margin-top: 32px; font-size: 16px; letter-spacing: .3em; text-indent: .3em;
@@ -128,22 +141,30 @@
   <canvas id="game" width="1280" height="720"></canvas>
 
   <div id="topbar">
-    <div class="meter"><span id="hp-text">HEALTH 100</span><div class="bar"><div class="fill" id="hp-fill" style="width:100%"></div></div></div>
-    <div class="meter"><span id="hunger-text">HUNGER 100</span><div class="bar"><div class="fill" id="hunger-fill" style="width:100%"></div></div></div>
-    <div id="day-clock"><span id="day-text">DAY 1</span><div id="dial"><div id="dial-dot"></div></div><span id="clock-text">DAY</span></div>
+    <div class="meter"><span id="hp-text"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M6 11 L1.5 6.5 C0 5 0.8 2.8 2.8 2.8 C4.2 2.8 5.4 3.8 6 5 C6.6 3.8 7.8 2.8 9.2 2.8 C11.2 2.8 12 5 10.5 6.5 Z" fill="#d64545"/></svg>HEALTH 100</span><div class="bar"><div class="fill" id="hp-fill" style="width:100%"></div></div></div>
+    <div class="meter"><span id="hunger-text"><svg width="12" height="12" viewBox="0 0 12 12"><circle cx="6" cy="7" r="4" fill="#d64545"/><path d="M6 3 L7.5 1 L8.5 2.5 L6 3.5 Z" fill="#3f7a3a"/></svg>HUNGER 100</span><div class="bar"><div class="fill" id="hunger-fill" style="width:100%"></div></div></div>
+    <div class="meter"><span id="warmth-text"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M6 1 C7 3 9 4.5 9 7 A3 3 0 1 1 3 7 C3 5.5 4 4.5 4.5 3.5 C5 4.5 5.5 5 6 5 C6 3.5 6 2 6 1 Z" fill="#e86a2e"/></svg>WARMTH 100</span><div class="bar"><div class="fill" id="warmth-fill" style="width:100%"></div></div></div>
+    <div id="day-clock"><span id="day-text">NIGHT 1/3</span><div id="dial"><div id="dial-dot"></div></div><span id="clock-text">DAY</span><span id="weather-text">CLEAR</span></div>
     <span id="fire-text">NO FIRE YET</span>
   </div>
   <div id="objective-text">Gather wood and stone — build a fire before dark.</div>
+  <div id="prompt-text" style="opacity:0"></div>
   <div id="toast" style="opacity:0"></div>
 
   <div id="bottombar">
-    <div id="inventory"><span id="inv-wood">WOOD <b>0</b></span><span id="inv-stone">STONE <b>0</b></span><span id="inv-berry">BERRIES <b>0</b></span></div>
+    <div id="inventory"><span id="inv-wood">WOOD <b>0/15</b></span><span id="inv-stone">STONE <b>0/10</b></span><span id="inv-berry">BERRIES <b>0/10</b></span></div>
     <div id="controls">
-      <div id="hint">WASD move · E gather · Q eat · Space swing · B build · R rotate wall</div>
+      <div id="hint">1–6 build · B cycle · R rotate wall · X demolish · E gather · Q eat · Space swing</div>
+      <div id="hotbar">
+        <button id="hot-campfire" type="button">1 FIRE 3w2s</button>
+        <button id="hot-wall" type="button">2 WALL 4w ↔</button>
+        <button id="hot-shelter" type="button">3 SHELTER 6w</button>
+        <button id="hot-trap" type="button">4 TRAP 3w1s</button>
+        <button id="hot-chest" type="button">5 CHEST 5w2s</button>
+        <button id="hot-signal" type="button">6 SIGNAL 8w4s</button>
+      </div>
       <div id="control-buttons">
         <button id="eat-btn" type="button">EAT BERRY · Q</button>
-        <button id="build-fire" type="button">CAMPFIRE · 3 wood 2 stone</button>
-        <button id="build-wall" type="button">WALL · 4 wood ↔</button>
         <button id="rotate-wall" type="button">ROTATE · R</button>
         <button id="sound-btn" type="button">sound · on</button>
       </div>
@@ -152,23 +173,29 @@
 
   <div class="overlay" id="begin">
     <h1>EMBERWOOD</h1>
+    <p style="letter-spacing:.35em; font-size:13px; color:#d9a44a; margin-top:6px;">THE LONG NIGHT</p>
     <p>One clearing, three nights. Gather wood, stone and berries by day,<br>
-    raise a campfire before dark, and keep the wolf out of its light.<br>
-    Survive three nights and the clearing is yours.</p>
+    raise a campfire before dark, and keep the wolves out of its light.<br>
+    Night two brings rain, night three a snowstorm — and only a signal fire<br>
+    burning at dawn will bring the long night to an end.</p>
     <button class="big-btn" id="begin-btn" type="button">Begin</button>
-    <p style="font-size:12px; margin-top:22px;">WASD or arrows to walk · E to gather · Q to eat · Space to swing · B to build · R to rotate the wall</p>
+    <p style="font-size:12px; margin-top:22px;">WASD walk · E gather / feed / repair · Q eat · Space swing · 1–6 build · B cycle · R rotate wall · X demolish</p>
   </div>
 
   <div class="overlay" id="win">
-    <h2>YOU SURVIVED</h2>
-    <p>Three nights by the fire. The wolf has gone back to the treeline,<br>and the clearing is yours until the snow comes.</p>
+    <h2>THE LONG NIGHT ENDS</h2>
+    <p>Three nights by the fire, and the signal flame is burning bright.<br>
+    At dawn the rescuers see it from the valley — the clearing is yours,<br>
+    and the wolves have gone back to the treeline.</p>
     <p class="stats" id="win-stats"></p>
     <button class="big-btn" id="again-btn" type="button">Play again</button>
   </div>
 
   <div class="overlay" id="lose">
     <h2>THE CLEARING KEEPS YOU</h2>
-    <p>The fire went out, or the belly went empty, or the wolf was quicker.<br>The clearing does not mind. It will be here tomorrow.</p>
+    <p>The fire went out, or the belly went empty, or the cold crept in,<br>
+    or the wolves were quicker. The clearing does not mind.<br>
+    It will be here tomorrow.</p>
     <p class="stats" id="lose-stats"></p>
     <button class="big-btn" id="again-btn2" type="button" onclick="location.reload()">Try again</button>
   </div>
