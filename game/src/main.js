@@ -41,7 +41,6 @@
     day: $('day-text'), clock: $('clock-text'), dial: $('dial-dot'),
     wood: $('inv-wood'), stone: $('inv-stone'), berry: $('inv-berry'),
     fire: $('fire-text'), objective: $('objective-text'), toast: $('toast'),
-    buildBar: $('build-bar'),
   };
 
   function showToast(text, seconds) {
