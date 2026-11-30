@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberwood — a tiny survival game</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: #10140f;
+    color: #eef2e4;
+    font-family: system-ui, 'Segoe UI', sans-serif;
+    overflow: hidden;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  #stage {
+    position: relative;
+    width: 1280px; height: 720px;
+    max-width: 100vw; max-height: 100vh;
+    margin: 0 auto;
+  }
+  #game { display: block; width: 100%; height: 100%; }
+
+  /* ---------- top bar ---------- */
+  #topbar {
+    position: absolute; left: 0; right: 0; top: 0; z-index: 10;
+    display: flex; align-items: center; gap: 14px;
+    padding: 10px 14px;
+    background: linear-gradient(to bottom, rgba(8, 12, 8, 0.72), rgba(8, 12, 8, 0));
+    font-size: 13px; letter-spacing: .06em;
+  }
+  .meter { display: flex; align-items: center; gap: 8px; }
+  .meter .bar {
+    width: 150px; height: 12px; border-radius: 6px;
+    background: rgba(0, 0, 0, 0.45); overflow: hidden;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+  }
+  .meter .fill { height: 100%; border-radius: 6px; transition: width .3s ease; }
+  #hp-fill { background: #d64545; }
+  #hunger-fill { background: #e8a13c; }
+  .meter span { min-width: 86px; font-weight: 600; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
+  #day-clock { display: flex; align-items: center; gap: 8px; margin-left: auto; font-weight: 600; }
+  #dial {
+    position: relative; width: 26px; height: 26px; border-radius: 50%;
+    border: 1.5px solid rgba(255, 255, 255, 0.55);
+    background: rgba(0, 0, 0, 0.35);
+  }
+  #dial-dot {
+    position: absolute; width: 8px; height: 8px; border-radius: 50%;
+    background: #ffd76a; left: 50%; top: 6%;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 8px rgba(255, 215, 106, 0.9);
+  }
+  #fire-text { font-weight: 600; color: #ffd9a0; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
+
+  /* ---------- objective + toast ---------- */
+  #objective-text {
+    position: absolute; left: 0; right: 0; top: 48px; z-index: 10;
+    text-align: center; font-size: 14px; letter-spacing: .04em;
+    color: #f2ecd8; text-shadow: 0 1px 4px rgba(0,0,0,.8);
+    pointer-events: none;
+  }
+  #toast {
+    position: absolute; left: 50%; top: 84px; z-index: 11;
+    transform: translateX(-50%);
+    background: rgba(10, 14, 10, 0.82); border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 999px; padding: 8px 20px; font-size: 13px; letter-spacing: .04em;
+    transition: opacity .4s ease; pointer-events: none; white-space: nowrap;
+  }
+
+  /* ---------- bottom bar: inventory left, all controls tucked into a
+     compact cluster at the bottom-right, so they never cover the clearing. ---------- */
+  #bottombar {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 10;
+    display: flex; align-items: flex-end; gap: 10px;
+    padding: 8px 12px;
+    background: linear-gradient(to top, rgba(8, 12, 8, 0.6), rgba(8, 12, 8, 0));
+    font-size: 13px;
+  }
+  #inventory { display: flex; gap: 16px; font-weight: 600; text-shadow: 0 1px 3px rgba(0,0,0,.7); padding-bottom: 4px; }
+  #inventory b { color: #ffd76a; font-weight: 700; }
+  #controls {
+    display: flex; flex-direction: column; align-items: flex-end; gap: 5px;
+    margin-left: auto;
+  }
+  #control-buttons { display: flex; gap: 6px; }
+  #bottombar button { padding: 6px 11px; font-size: 11px; }
+  #hint { font-size: 11px; color: rgba(238, 242, 228, 0.65); text-shadow: 0 1px 3px rgba(0,0,0,.7); text-align: right; }
+
+  button {
+    font-family: system-ui, 'Segoe UI', sans-serif; font-size: 12px; letter-spacing: .08em;
+    color: #eef2e4; background: rgba(20, 28, 18, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 999px;
+    padding: 8px 16px; cursor: pointer;
+  }
+  button:hover { background: rgba(60, 80, 50, 0.9); }
+  button.active { background: #b4762a; border-color: #ffd76a; color: #fff6dd; }
+
+  /* ---------- overlays ---------- */
+  .overlay {
+    position: absolute; inset: 0; z-index: 30;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; background: rgba(6, 10, 6, 0.66);
+    opacity: 0; pointer-events: none; transition: opacity 1s ease;
+  }
+  .overlay.show, #begin:not(.hidden) { opacity: 1; pointer-events: auto; }
+  #begin.hidden { opacity: 0; pointer-events: none; }
+  .overlay h1 { font-size: 52px; letter-spacing: .3em; text-indent: .3em; color: #f4ead0; font-weight: 400; }
+  .overlay h2 { font-size: 40px; letter-spacing: .24em; text-indent: .24em; font-weight: 400; color: #f4ead0; }
+  .overlay p { margin-top: 16px; font-size: 15px; line-height: 2; color: #c9cfc0; max-width: 560px; }
+  .overlay .stats { margin-top: 10px; font-size: 13px; letter-spacing: .1em; color: #9fb08e; }
+  .big-btn {
+    margin-top: 32px; font-size: 16px; letter-spacing: .3em; text-indent: .3em;
+    color: #f4ead0; padding: 14px 44px;
+  }
+  .big-btn:hover { background: rgba(244, 234, 208, 0.12); }
+
+  #selftest-result {
+    position: fixed; left: 8px; bottom: 8px; z-index: 50;
+    font-size: 11px; color: #9fb08e; max-width: 90vw; white-space: normal;
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="1280" height="720"></canvas>
+
+  <div id="topbar">
+    <div class="meter"><span id="hp-text">HEALTH 100</span><div class="bar"><div class="fill" id="hp-fill" style="width:100%"></div></div></div>
+    <div class="meter"><span id="hunger-text">HUNGER 100</span><div class="bar"><div class="fill" id="hunger-fill" style="width:100%"></div></div></div>
+    <div id="day-clock"><span id="day-text">DAY 1</span><div id="dial"><div id="dial-dot"></div></div><span id="clock-text">DAY</span></div>
+    <span id="fire-text">NO FIRE YET</span>
+  </div>
+  <div id="objective-text">Gather wood and stone — build a fire before dark.</div>
+  <div id="toast" style="opacity:0"></div>
+
+  <div id="bottombar">
+    <div id="inventory"><span id="inv-wood">WOOD <b>0</b></span><span id="inv-stone">STONE <b>0</b></span><span id="inv-berry">BERRIES <b>0</b></span></div>
+    <div id="controls">
+      <div id="hint">WASD move · E gather · Q eat · Space swing · B build · R rotate wall</div>
+      <div id="control-buttons">
+        <button id="eat-btn" type="button">EAT BERRY · Q</button>
+        <button id="build-fire" type="button">CAMPFIRE · 3 wood 2 stone</button>
+        <button id="build-wall" type="button">WALL · 4 wood ↔</button>
+        <button id="rotate-wall" type="button">ROTATE · R</button>
+        <button id="sound-btn" type="button">sound · on</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="begin">
+    <h1>EMBERWOOD</h1>
+    <p>One clearing, three nights. Gather wood, stone and berries by day,<br>
+    raise a campfire before dark, and keep the wolf out of its light.<br>
+    Survive three nights and the clearing is yours.</p>
+    <button class="big-btn" id="begin-btn" type="button">Begin</button>
+    <p style="font-size:12px; margin-top:22px;">WASD or arrows to walk · E to gather · Q to eat · Space to swing · B to build · R to rotate the wall</p>
+  </div>
+
+  <div class="overlay" id="win">
+    <h2>YOU SURVIVED</h2>
+    <p>Three nights by the fire. The wolf has gone back to the treeline,<br>and the clearing is yours until the snow comes.</p>
+    <p class="stats" id="win-stats"></p>
+    <button class="big-btn" id="again-btn" type="button">Play again</button>
+  </div>
+
+  <div class="overlay" id="lose">
+    <h2>THE CLEARING KEEPS YOU</h2>
+    <p>The fire went out, or the belly went empty, or the wolf was quicker.<br>The clearing does not mind. It will be here tomorrow.</p>
+    <p class="stats" id="lose-stats"></p>
+    <button class="big-btn" id="again-btn2" type="button" onclick="location.reload()">Try again</button>
+  </div>
+</div>
+
+<div id="selftest-result"></div>
+
+<script src="./src/config.js"></script>
+<script src="./src/world.js"></script>
+<script src="./src/time.js"></script>
+<script src="./src/audio.js"></script>
+<script src="./src/player.js"></script>
+<script src="./src/wolf.js"></script>
+<script src="./src/gather.js"></script>
+<script src="./src/render.js"></script>
+<script src="./src/input.js"></script>
+<script src="./src/main.js"></script>
+</body>
+</html>
